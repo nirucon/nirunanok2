@@ -10,6 +10,7 @@
 use crate::actions::{Action, Level, Press};
 use crate::config::{self, Layer, Preset, Settings};
 use crate::controls::{CcMap, Control, Transport};
+use crate::focus::Focus;
 use crate::ipc;
 use crate::pickup::{Decision, Pickup};
 use crate::player::Player;
@@ -18,7 +19,6 @@ use crate::seq::{self, Addr, Event, Seq};
 use crate::sysex::{self, Behaviour, Reply, Scene};
 use crate::system::{Job, LedStates, Outcome, System};
 use crate::wake::{self, WakeReceiver};
-use crate::focus::Focus;
 use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};
 use std::io::{Read, Write};
@@ -158,7 +158,8 @@ fn find_device(seq: &Seq) -> Option<(Addr, String, bool)> {
             continue;
         }
         let port = seq.ports(c.client).into_iter().find(|p| {
-            p.capability & (seq::CAP_READ | seq::CAP_SUBS_READ) == seq::CAP_READ | seq::CAP_SUBS_READ
+            p.capability & (seq::CAP_READ | seq::CAP_SUBS_READ)
+                == seq::CAP_READ | seq::CAP_SUBS_READ
         });
         if let Some(p) = port {
             let cand = (p.addr, c.name.clone(), usb);
@@ -175,7 +176,7 @@ fn notify(title: &str, body: &str) {
     let title = title.to_string();
     let body = body.to_string();
     std::thread::spawn(move || {
-        let _ = std::process::Command::new("notify-send")
+        let _ = crate::env::command("notify-send")
             .args([
                 "-a",
                 "nanoKONTROL2",
@@ -258,7 +259,8 @@ impl Service {
         let _ = std::fs::remove_file(&sock);
         let listener = UnixListener::bind(&sock)?;
         listener.set_nonblocking(true)?;
-        let _ = std::fs::set_permissions(&sock, std::os::unix::fs::PermissionsExt::from_mode(0o600));
+        let _ =
+            std::fs::set_permissions(&sock, std::os::unix::fs::PermissionsExt::from_mode(0o600));
         let (waker, wake_rx) = wake::pair()?;
         let inotify = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
         let _ = std::fs::create_dir_all(config::presets_dir());
@@ -440,13 +442,21 @@ impl Service {
             }
             let mut at = 0usize;
             while at + 16 <= n as usize {
-                let len = u32::from_ne_bytes([buf[at + 12], buf[at + 13], buf[at + 14], buf[at + 15]]) as usize;
+                let len =
+                    u32::from_ne_bytes([buf[at + 12], buf[at + 13], buf[at + 14], buf[at + 15]])
+                        as usize;
                 let name_bytes = &buf[at + 16..(at + 16 + len).min(n as usize)];
-                let end = name_bytes.iter().position(|&b| b == 0).unwrap_or(name_bytes.len());
+                let end = name_bytes
+                    .iter()
+                    .position(|&b| b == 0)
+                    .unwrap_or(name_bytes.len());
                 let name = String::from_utf8_lossy(&name_bytes[..end]);
                 if name == "reaper-state" {
                     reaper = true;
-                } else if name == "nanokontrol2.toml" || name.ends_with(".toml") || name == "nanokontrol2" {
+                } else if name == "nanokontrol2.toml"
+                    || name.ends_with(".toml")
+                    || name == "nanokontrol2"
+                {
                     reload = true;
                 }
                 at += 16 + len;
@@ -470,7 +480,9 @@ impl Service {
                 // REAPER's values for soft takeover.
                 for i in 0..8u8 {
                     for c in [Control::Fader(i), Control::Knob(i)] {
-                        if let (Some(v), Some(p)) = (s.value(c), self.pickups.get_mut(&(Layer::Reaper, c))) {
+                        if let (Some(v), Some(p)) =
+                            (s.value(c), self.pickups.get_mut(&(Layer::Reaper, c)))
+                        {
                             p.set_target(v, self.settings.pickup_window);
                         }
                     }
@@ -504,7 +516,8 @@ impl Service {
         let mut named = Vec::new();
         for m in [&self.preset.desktop, &self.preset.reaper] {
             for a in m.values() {
-                if let Action::Level(Level::App(n)) | Action::Press(Press::Mute(Level::App(n))) = a {
+                if let Action::Level(Level::App(n)) | Action::Press(Press::Mute(Level::App(n))) = a
+                {
                     named.push(n.clone());
                 }
             }
@@ -570,6 +583,7 @@ impl Service {
         if self.device.is_none() {
             return;
         }
+        adopt_session_env();
         if !self.focus.start() {
             // No NIRUWM here (or not yet): the Desktop layer stays.
             self.focus_retry = Some(now() + Duration::from_secs(30));
@@ -748,7 +762,9 @@ impl Service {
                 match decision {
                     Decision::Apply => {
                         let ch = self.settings.reaper_channel - 1;
-                        let _ = self.seq.send_cc(self.vport, None, ch, control.factory_cc(), v);
+                        let _ = self
+                            .seq
+                            .send_cc(self.vport, None, ch, control.factory_cc(), v);
                         self.pickup_event(control, None);
                     }
                     Decision::Hold { target } => self.pickup_event(control, Some(target)),
@@ -757,7 +773,10 @@ impl Service {
             }
             Action::Level(level) => {
                 let p = self.pickups.entry((layer, control)).or_default();
-                if fresh && level != Level::Player && !matches!(level, Level::EqBand(_) | Level::EqPreamp) {
+                if fresh
+                    && level != Level::Player
+                    && !matches!(level, Level::EqBand(_) | Level::EqPreamp)
+                {
                     // A new movement: the value may have changed elsewhere
                     // (keys, another program). Read it again first.
                     p.reset();
@@ -800,7 +819,10 @@ impl Service {
     fn set_level(&mut self, level: Level, v: u8) {
         if level == Level::Player {
             if let Some(p) = &self.player {
-                p.call("playback.volume", json!({"value": (f32::from(v) / 127.0 * 100.0).round()}));
+                p.call(
+                    "playback.volume",
+                    json!({"value": (f32::from(v) / 127.0 * 100.0).round()}),
+                );
             }
         } else {
             self.system.push(Job::Set(level, v));
@@ -904,7 +926,8 @@ impl Service {
     }
 
     fn arm_led_poll(&mut self) {
-        self.led_poll = (self.drive_leds() && self.layer == Layer::Desktop).then(|| now() + LED_POLL);
+        self.led_poll =
+            (self.drive_leds() && self.layer == Layer::Desktop).then(|| now() + LED_POLL);
     }
 
     fn refresh_leds(&mut self) {
@@ -928,7 +951,9 @@ impl Service {
             if self.leds_sent.get(&c) == Some(&want) {
                 continue;
             }
-            let Some((ch, cc)) = map.cc_of(c) else { continue };
+            let Some((ch, cc)) = map.cc_of(c) else {
+                continue;
+            };
             let value = if want { 127 } else { 0 };
             if self
                 .seq
@@ -948,7 +973,9 @@ impl Service {
         let (addr, map, channel) = (d.addr, d.map.clone(), d.channel);
         for c in Control::all().into_iter().filter(|c| c.has_led()) {
             if let Some((ch, cc)) = map.cc_of(c) {
-                let _ = self.seq.send_cc(self.in_port, Some(addr), ch.unwrap_or(channel), cc, 0);
+                let _ = self
+                    .seq
+                    .send_cc(self.in_port, Some(addr), ch.unwrap_or(channel), cc, 0);
             }
         }
     }
@@ -1003,7 +1030,10 @@ impl Service {
     fn start_op(&mut self, kind: OpKind, client: Option<u64>) {
         let Some(d) = &self.device else {
             if let Some(id) = client {
-                self.reply(id, &json!({"ok":false,"error":"no nanoKONTROL2 is connected"}));
+                self.reply(
+                    id,
+                    &json!({"ok":false,"error":"no nanoKONTROL2 is connected"}),
+                );
             }
             return;
         };
@@ -1040,7 +1070,10 @@ impl Service {
             OpKind::ProbeScene => {
                 if let Some(d) = &mut self.device {
                     d.probing = false;
-                    log(&format!("{}: no scene ({why}); factory CC map, toggle buttons", d.name));
+                    log(&format!(
+                        "{}: no scene ({why}); factory CC map, toggle buttons",
+                        d.name
+                    ));
                 }
                 self.broadcast_status();
             }
@@ -1059,7 +1092,10 @@ impl Service {
             matches!(
                 (&o.kind, &reply),
                 (OpKind::Identify, Reply::Identity { .. })
-                    | (OpKind::ProbeScene | OpKind::Read | OpKind::WriteVerify, Reply::Scene { .. })
+                    | (
+                        OpKind::ProbeScene | OpKind::Read | OpKind::WriteVerify,
+                        Reply::Scene { .. }
+                    )
                     | (OpKind::WriteLoad(_), Reply::LoadOk | Reply::LoadError)
                     | (OpKind::WriteStore(_), Reply::WriteOk | Reply::WriteError)
             )
@@ -1081,8 +1117,12 @@ impl Service {
                     self.reply(id, &json!({"ok":true,"scene":ipc::hex(&scene.0)}));
                 }
             }
-            (OpKind::WriteLoad(s), Reply::LoadOk) => self.start_op(OpKind::WriteStore(s), op.client),
-            (OpKind::WriteStore(_), Reply::WriteOk) => self.start_op(OpKind::WriteVerify, op.client),
+            (OpKind::WriteLoad(s), Reply::LoadOk) => {
+                self.start_op(OpKind::WriteStore(s), op.client)
+            }
+            (OpKind::WriteStore(_), Reply::WriteOk) => {
+                self.start_op(OpKind::WriteVerify, op.client)
+            }
             (OpKind::WriteVerify, Reply::Scene { scene, .. }) => {
                 let hex = ipc::hex(&scene.0);
                 self.take_scene(scene);
@@ -1112,12 +1152,19 @@ impl Service {
                 log(&format!(
                     "{}: scene read: LEDs {}, buttons {}",
                     d.name,
-                    if scene.led_external() { "external" } else { "internal" },
+                    if scene.led_external() {
+                        "external"
+                    } else {
+                        "internal"
+                    },
                     buttons_of(Some(&scene))
                 ));
                 d.scene = Some(scene);
             }
-            Err(e) => log(&format!("{}: the scene does not look right ({e}); not used", d.name)),
+            Err(e) => log(&format!(
+                "{}: the scene does not look right ({e}); not used",
+                d.name
+            )),
         }
         self.leds_sent.clear();
         self.refresh_leds();
@@ -1231,8 +1278,8 @@ impl Service {
                 return true;
             }
             // A client that cannot keep up loses events, not the service.
-            match c.stream.write(line.as_bytes()) {
-                Ok(_) => true,
+            match c.stream.write_all(line.as_bytes()) {
+                Ok(()) => true,
                 Err(e) => e.kind() == std::io::ErrorKind::WouldBlock,
             }
         });
@@ -1307,8 +1354,50 @@ impl Service {
                     None => self.reply(id, &json!({"ok":false,"error":"not a scene"})),
                 }
             }
-            _ => self.reply(id, &json!({"ok":false,"error":format!("unknown request {cmd:?}")})),
+            _ => self.reply(
+                id,
+                &json!({"ok":false,"error":format!("unknown request {cmd:?}")}),
+            ),
         }
+    }
+}
+
+/// Takes DISPLAY, XAUTHORITY and the session bus from this user's NIRUWM:
+/// a service started over SSH (an update) or left from an earlier login
+/// then talks to the session that runs now.
+pub fn adopt_session_env() {
+    let uid = unsafe { libc::getuid() };
+    let Ok(dir) = std::fs::read_dir("/proc") else {
+        return;
+    };
+    for e in dir.flatten() {
+        let Some(pid) = e.file_name().to_str().and_then(|s| s.parse::<u32>().ok()) else {
+            continue;
+        };
+        let base = format!("/proc/{pid}");
+        if !std::fs::read_to_string(format!("{base}/comm")).is_ok_and(|c| c.trim() == "niruwm") {
+            continue;
+        }
+        let owner = std::fs::metadata(&base).map(|m| std::os::unix::fs::MetadataExt::uid(&m));
+        if owner.ok() != Some(uid) {
+            continue;
+        }
+        let Ok(env) = std::fs::read(format!("{base}/environ")) else {
+            continue;
+        };
+        let mut found = Vec::new();
+        for kv in env.split(|&b| b == 0) {
+            let kv = String::from_utf8_lossy(kv);
+            if let Some((k, v)) = kv.split_once('=') {
+                if matches!(k, "DISPLAY" | "XAUTHORITY" | "DBUS_SESSION_BUS_ADDRESS")
+                    && !v.is_empty()
+                {
+                    found.push((k.to_string(), v.to_string()));
+                }
+            }
+        }
+        crate::env::set_session(found);
+        return;
     }
 }
 
@@ -1325,7 +1414,9 @@ thread_local! {
 }
 
 fn waker() -> wake::Waker {
-    WAKER.with(|w| w.borrow().clone()).expect("the waker is set up first")
+    WAKER
+        .with(|w| w.borrow().clone())
+        .expect("the waker is set up first")
 }
 
 /// The lock that keeps one service per user: (file, pid inside).

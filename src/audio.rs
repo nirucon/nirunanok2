@@ -117,7 +117,9 @@ pub struct Slots(pub [Option<String>; 3]);
 impl Slots {
     pub fn update(&mut self, apps: &[AppStreams], named: &[String]) {
         for s in &mut self.0 {
-            if s.as_ref().is_some_and(|n| !apps.iter().any(|a| &a.name == n)) {
+            if s.as_ref()
+                .is_some_and(|n| !apps.iter().any(|a| &a.name == n))
+            {
                 *s = None;
             }
         }
@@ -127,7 +129,9 @@ impl Slots {
             }
             let pick = apps
                 .iter()
-                .find(|a| !self.0.iter().flatten().any(|n| n == &a.name) && !named.contains(&a.name))
+                .find(|a| {
+                    !self.0.iter().flatten().any(|n| n == &a.name) && !named.contains(&a.name)
+                })
                 .map(|a| a.name.clone());
             self.0[i] = pick;
         }
@@ -231,7 +235,10 @@ mod tests {
     #[test]
     fn wpctl() {
         assert_eq!(parse_wpctl_volume("Volume: 0.40\n"), Some((0.40, false)));
-        assert_eq!(parse_wpctl_volume("Volume: 0.40 [MUTED]\n"), Some((0.40, true)));
+        assert_eq!(
+            parse_wpctl_volume("Volume: 0.40 [MUTED]\n"),
+            Some((0.40, true))
+        );
         assert_eq!(parse_wpctl_volume("nope"), None);
         assert_eq!(cc_of_volume(volume_of(90)), 90);
     }

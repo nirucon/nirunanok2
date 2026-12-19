@@ -5,7 +5,7 @@
 use serde_json::Value;
 use std::io::Read;
 use std::os::fd::{AsRawFd, RawFd};
-use std::process::{Child, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdout, Stdio};
 
 pub struct Focus {
     child: Option<Child>,
@@ -49,7 +49,7 @@ impl Focus {
     /// Starts `niructl subscribe` (again). False when it cannot run.
     pub fn start(&mut self) -> bool {
         self.stop();
-        let child = Command::new("niructl")
+        let child = crate::env::command("niructl")
             .args(["subscribe", "--events", "focus"])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -141,7 +141,8 @@ mod tests {
     fn classes_from_events() {
         let hello = r#"{"event":"hello","state":{"focused":"0x2","windows":[{"id":"0x1","class":"Helium"},{"id":"0x2","class":"REAPER"}]},"version":1}"#;
         assert_eq!(class_of(hello), Some(Some("REAPER".into())));
-        let focus = r#"{"class":"NIRUTERM","event":"focus","id":"0x3e00000","title":"~","window":1}"#;
+        let focus =
+            r#"{"class":"NIRUTERM","event":"focus","id":"0x3e00000","title":"~","window":1}"#;
         assert_eq!(class_of(focus), Some(Some("NIRUTERM".into())));
         assert_eq!(class_of(r#"{"event":"focus","id":null}"#), Some(None));
         assert_eq!(class_of(r#"{"event":"lock","locked":true}"#), None);

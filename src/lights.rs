@@ -112,12 +112,16 @@ fn chrono_stamp() -> String {
 }
 
 /// Turns the status lights on. `step` hears what happens.
-pub fn activate(b: &mut dyn Box2, backups: &Path, step: &mut dyn FnMut(&str)) -> Result<Done, String> {
+pub fn activate(
+    b: &mut dyn Box2,
+    backups: &Path,
+    step: &mut dyn FnMut(&str),
+) -> Result<Done, String> {
     step("Reading the scene from the nanoKONTROL2");
     let current = b.read()?;
-    current
-        .plausible()
-        .map_err(|e| format!("the scene does not look like a nanoKONTROL2 scene ({e}); nothing was changed"))?;
+    current.plausible().map_err(|e| {
+        format!("the scene does not look like a nanoKONTROL2 scene ({e}); nothing was changed")
+    })?;
     if current.control_mode() != 0 {
         return Err("the nanoKONTROL2 is in a DAW mode, not CC mode (hold SET MARKER + CYCLE while plugging it in to choose CC mode); nothing was changed".into());
     }
@@ -158,7 +162,11 @@ pub fn activate(b: &mut dyn Box2, backups: &Path, step: &mut dyn FnMut(&str)) ->
 }
 
 /// Sends a backup back to the box.
-pub fn restore(b: &mut dyn Box2, backup: &Path, step: &mut dyn FnMut(&str)) -> Result<Done, String> {
+pub fn restore(
+    b: &mut dyn Box2,
+    backup: &Path,
+    step: &mut dyn FnMut(&str),
+) -> Result<Done, String> {
     let scene = load_backup(backup)?;
     scene
         .plausible()
@@ -167,7 +175,10 @@ pub fn restore(b: &mut dyn Box2, backup: &Path, step: &mut dyn FnMut(&str)) -> R
     let back = b.write(&scene)?;
     step("Checking what the box stored");
     if back != scene {
-        return Err(format!("the box stored something else ({} bytes differ)", back.diff(&scene).len()));
+        return Err(format!(
+            "the box stored something else ({} bytes differ)",
+            back.diff(&scene).len()
+        ));
     }
     Ok(Done::Restored)
 }
@@ -212,15 +223,26 @@ mod tests {
         let dir = tmp("on");
         std::env::set_var("XDG_CONFIG_HOME", dir.join("cfg"));
         let factory = Scene::factory();
-        let mut b = Fake { scene: factory.clone(), writes: 0, corrupt: false, refuse: false };
+        let mut b = Fake {
+            scene: factory.clone(),
+            writes: 0,
+            corrupt: false,
+            refuse: false,
+        };
         let mut steps = Vec::new();
         let done = activate(&mut b, &dir, &mut |s| steps.push(s.to_string())).unwrap();
         let Done::On(path) = done else { panic!() };
         assert!(b.scene.led_external());
         assert_eq!(load_backup(&path).unwrap(), factory);
         assert_eq!(load_backup(&dir.join("original.syx")).unwrap(), factory);
-        assert_eq!(activate(&mut b, &dir, &mut |_| {}).unwrap(), Done::AlreadyOn);
-        assert_eq!(restore(&mut b, &dir.join("original.syx"), &mut |_| {}).unwrap(), Done::Restored);
+        assert_eq!(
+            activate(&mut b, &dir, &mut |_| {}).unwrap(),
+            Done::AlreadyOn
+        );
+        assert_eq!(
+            restore(&mut b, &dir.join("original.syx"), &mut |_| {}).unwrap(),
+            Done::Restored
+        );
         assert_eq!(b.scene, factory);
         assert!(steps.len() >= 4);
         let _ = std::fs::remove_dir_all(&dir);
@@ -230,10 +252,20 @@ mod tests {
     fn a_wrong_answer_puts_the_backup_back() {
         let dir = tmp("bad");
         let factory = Scene::factory();
-        let mut b = Fake { scene: factory.clone(), writes: 0, corrupt: true, refuse: false };
+        let mut b = Fake {
+            scene: factory.clone(),
+            writes: 0,
+            corrupt: true,
+            refuse: false,
+        };
         assert!(activate(&mut b, &dir, &mut |_| {}).is_err());
         assert_eq!(b.scene, factory);
-        let mut b = Fake { scene: factory.clone(), writes: 0, corrupt: false, refuse: true };
+        let mut b = Fake {
+            scene: factory.clone(),
+            writes: 0,
+            corrupt: false,
+            refuse: true,
+        };
         assert!(activate(&mut b, &dir, &mut |_| {}).is_err());
         assert_eq!(b.scene, factory);
         let _ = std::fs::remove_dir_all(&dir);
@@ -244,12 +276,22 @@ mod tests {
         let dir = tmp("strange");
         let mut s = Scene::factory();
         s.0[1] = 3; // Live mode
-        let mut b = Fake { scene: s.clone(), writes: 0, corrupt: false, refuse: false };
+        let mut b = Fake {
+            scene: s.clone(),
+            writes: 0,
+            corrupt: false,
+            refuse: false,
+        };
         assert!(activate(&mut b, &dir, &mut |_| {}).is_err());
         assert_eq!(b.writes, 0);
         let mut s = Scene::factory();
         s.0[18] = 0; // implausible
-        let mut b = Fake { scene: s, writes: 0, corrupt: false, refuse: false };
+        let mut b = Fake {
+            scene: s,
+            writes: 0,
+            corrupt: false,
+            refuse: false,
+        };
         assert!(activate(&mut b, &dir, &mut |_| {}).is_err());
         assert_eq!(b.writes, 0);
         let _ = std::fs::remove_dir_all(&dir);

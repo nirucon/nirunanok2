@@ -163,7 +163,11 @@ fn run(rx: Receiver<Cmd>, state: Arc<Mutex<PlayerState>>, waker: Waker) {
             .ok();
         for (m, p) in queued.drain(..) {
             next_id += 1;
-            let _ = writeln!(writer, "{}", json!({"jsonrpc":"2.0","id":next_id,"method":m,"params":p}));
+            let _ = writeln!(
+                writer,
+                "{}",
+                json!({"jsonrpc":"2.0","id":next_id,"method":m,"params":p})
+            );
         }
         // Connected: send commands until the connection goes.
         loop {

@@ -94,7 +94,8 @@ impl Client {
 
 /// One request on a fresh connection.
 pub fn request(cmd: &str, extra: Value, timeout: Duration) -> Result<Value, String> {
-    let mut c = Client::connect().map_err(|_| "the nanoKONTROL2 service is not running".to_string())?;
+    let mut c =
+        Client::connect().map_err(|_| "the nanoKONTROL2 service is not running".to_string())?;
     let mut req = json!({ "cmd": cmd });
     if let (Some(r), Value::Object(e)) = (req.as_object_mut(), extra) {
         r.extend(e);

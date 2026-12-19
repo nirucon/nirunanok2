@@ -40,7 +40,11 @@ impl ReaperState {
         for line in lines {
             let f: Vec<&str> = line.split_whitespace().collect();
             let bit = |i: usize| f.get(i).is_some_and(|x| *x == "1");
-            let num = |i: usize| f.get(i).and_then(|x| x.parse::<u8>().ok()).map(|v| v.min(127));
+            let num = |i: usize| {
+                f.get(i)
+                    .and_then(|x| x.parse::<u8>().ok())
+                    .map(|v| v.min(127))
+            };
             match f.first().copied() {
                 Some("transport") => {
                     s.playing = bit(1);

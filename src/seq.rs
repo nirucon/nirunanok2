@@ -121,16 +121,13 @@ const IOC_W: u32 = 1;
 const IOC_R: u32 = 2;
 const IOC_RW: u32 = 3;
 const IOCTL_CLIENT_ID: libc::c_ulong = ioc(IOC_R, 0x01, 4);
-const IOCTL_GET_CLIENT_INFO: libc::c_ulong =
-    ioc(IOC_RW, 0x10, std::mem::size_of::<ClientInfo>());
+const IOCTL_GET_CLIENT_INFO: libc::c_ulong = ioc(IOC_RW, 0x10, std::mem::size_of::<ClientInfo>());
 const IOCTL_SET_CLIENT_INFO: libc::c_ulong = ioc(IOC_W, 0x11, std::mem::size_of::<ClientInfo>());
 const IOCTL_CREATE_PORT: libc::c_ulong = ioc(IOC_RW, 0x20, std::mem::size_of::<PortInfo>());
-const IOCTL_SUBSCRIBE_PORT: libc::c_ulong =
-    ioc(IOC_W, 0x30, std::mem::size_of::<PortSubscribe>());
+const IOCTL_SUBSCRIBE_PORT: libc::c_ulong = ioc(IOC_W, 0x30, std::mem::size_of::<PortSubscribe>());
 const IOCTL_UNSUBSCRIBE_PORT: libc::c_ulong =
     ioc(IOC_W, 0x31, std::mem::size_of::<PortSubscribe>());
-const IOCTL_QUERY_NEXT_CLIENT: libc::c_ulong =
-    ioc(IOC_RW, 0x51, std::mem::size_of::<ClientInfo>());
+const IOCTL_QUERY_NEXT_CLIENT: libc::c_ulong = ioc(IOC_RW, 0x51, std::mem::size_of::<ClientInfo>());
 const IOCTL_QUERY_NEXT_PORT: libc::c_ulong = ioc(IOC_RW, 0x52, std::mem::size_of::<PortInfo>());
 
 fn zeroed<T: Copy>() -> T {
@@ -185,7 +182,10 @@ pub enum Event {
         velocity: u8,
     },
     /// A piece of System Exclusive data (a long message may come in pieces).
-    Sysex { source: Addr, data: Vec<u8> },
+    Sysex {
+        source: Addr,
+        data: Vec<u8>,
+    },
     /// A client or port came or went: look at the device list again.
     Topology,
     Other,
@@ -430,7 +430,8 @@ pub(crate) fn parse_events(buf: &[u8], out: &mut Vec<Event>) -> usize {
             payload = &buf[at + EVENT_SIZE..at + EVENT_SIZE + ext];
             len += padded;
         }
-        let u32_at = |i: usize| u32::from_ne_bytes([data[i], data[i + 1], data[i + 2], data[i + 3]]);
+        let u32_at =
+            |i: usize| u32::from_ne_bytes([data[i], data[i + 1], data[i + 2], data[i + 3]]);
         out.push(match kind {
             EV_CONTROLLER => Event::Cc {
                 source,
@@ -448,8 +449,8 @@ pub(crate) fn parse_events(buf: &[u8], out: &mut Vec<Event>) -> usize {
                 source,
                 data: payload.to_vec(),
             },
-            EV_CLIENT_START | EV_CLIENT_EXIT | EV_CLIENT_CHANGE | EV_PORT_START
-            | EV_PORT_EXIT | EV_PORT_CHANGE => Event::Topology,
+            EV_CLIENT_START | EV_CLIENT_EXIT | EV_CLIENT_CHANGE | EV_PORT_START | EV_PORT_EXIT
+            | EV_PORT_CHANGE => Event::Topology,
             _ => Event::Other,
         });
         at += len;
@@ -476,7 +477,10 @@ mod tests {
     fn cc_bytes(ch: u8, cc: u32, v: i32) -> Vec<u8> {
         let mut ev = RawEvent {
             kind: EV_CONTROLLER,
-            source: Addr { client: 20, port: 0 },
+            source: Addr {
+                client: 20,
+                port: 0,
+            },
             ..Default::default()
         };
         ev.data[0] = ch;
@@ -504,7 +508,10 @@ mod tests {
         assert_eq!(
             out[0],
             Event::Cc {
-                source: Addr { client: 20, port: 0 },
+                source: Addr {
+                    client: 20,
+                    port: 0
+                },
                 channel: 0,
                 cc: 7,
                 value: 100

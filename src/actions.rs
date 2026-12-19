@@ -96,11 +96,9 @@ impl Level {
                 } else if let Some(n) = s.strip_prefix("active") {
                     let n: u8 = n.parse().ok()?;
                     (1..=3).contains(&n).then_some(Level::Active(n))?
-                } else if let Some(n) = s.strip_prefix("eq") {
-                    let n: u8 = n.parse().ok()?;
-                    (1..=10).contains(&n).then_some(Level::EqBand(n))?
                 } else {
-                    return None;
+                    let n: u8 = s.strip_prefix("eq")?.parse().ok()?;
+                    (1..=10).contains(&n).then_some(Level::EqBand(n))?
                 }
             }
         })
@@ -191,15 +189,16 @@ impl Action {
                     Action::Press(Press::Mute(l))
                 } else if let Some(n) = s.strip_prefix("workspace:") {
                     let n: u8 = n.parse().ok()?;
-                    (1..=10).contains(&n).then_some(Action::Press(Press::Workspace(n)))?
-                } else if let Some(cmd) = s.strip_prefix("run:") {
+                    (1..=10)
+                        .contains(&n)
+                        .then_some(Action::Press(Press::Workspace(n)))?
+                } else {
+                    let cmd = s.strip_prefix("run:")?;
                     let argv: Vec<String> = cmd.split_whitespace().map(String::from).collect();
                     if argv.is_empty() {
                         return None;
                     }
                     Action::Press(Press::Run(argv))
-                } else {
-                    return None;
                 }
             }
         })
@@ -441,7 +440,10 @@ mod tests {
         }
         assert_eq!(
             Action::parse("run: notify-send hi"),
-            Some(Action::Press(Press::Run(vec!["notify-send".into(), "hi".into()])))
+            Some(Action::Press(Press::Run(vec![
+                "notify-send".into(),
+                "hi".into()
+            ])))
         );
         assert_eq!(Action::parse("mute:brightness"), None);
         assert_eq!(Action::parse("volume:eq11"), None);

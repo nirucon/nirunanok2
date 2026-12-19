@@ -275,10 +275,8 @@ impl Preset {
                 continue;
             };
             for (k, v) in t {
-                let (Some(c), Some(a)) = (
-                    Control::from_key(k),
-                    v.as_str().and_then(Action::parse),
-                ) else {
+                let (Some(c), Some(a)) = (Control::from_key(k), v.as_str().and_then(Action::parse))
+                else {
                     continue;
                 };
                 p.set(layer, c, a);
@@ -292,7 +290,10 @@ impl Preset {
             "# NIRUNANOK2 preset \"{}\": control = \"action\" for each layer.\n",
             escape(&self.name)
         );
-        for (layer, map) in [(Layer::Desktop, &self.desktop), (Layer::Reaper, &self.reaper)] {
+        for (layer, map) in [
+            (Layer::Desktop, &self.desktop),
+            (Layer::Reaper, &self.reaper),
+        ] {
             out.push_str(&format!("\n[{}]\n", layer.key()));
             for c in Control::all() {
                 let a = map.get(&c).cloned().unwrap_or_default();
@@ -380,10 +381,12 @@ mod tests {
 
     #[test]
     fn settings_round_trip_and_bad_values() {
-        let mut s = Settings::default();
-        s.preset = "Studio night".into();
-        s.reaper_channel = 3;
-        s.reaper_classes = vec!["REAPER".into(), "Reaper".into()];
+        let s = Settings {
+            preset: "Studio night".into(),
+            reaper_channel: 3,
+            reaper_classes: vec!["REAPER".into(), "Reaper".into()],
+            ..Default::default()
+        };
         assert_eq!(Settings::parse(&s.to_toml()), s);
         let bad = Settings::parse("preset = \"../x\"\nreaper_channel = 40\nauto_layer = 1\n");
         assert_eq!(bad, Settings::default());
@@ -394,20 +397,47 @@ mod tests {
     fn preset_round_trip_and_partial_files() {
         let mut p = Preset::default_preset();
         p.name = "Mine".into();
-        p.set(Layer::Desktop, Control::Fader(0), Action::Level(Level::App("Firefox".into())));
-        p.set(Layer::Reaper, Control::Fader(7), Action::Level(Level::Master));
+        p.set(
+            Layer::Desktop,
+            Control::Fader(0),
+            Action::Level(Level::App("Firefox".into())),
+        );
+        p.set(
+            Layer::Reaper,
+            Control::Fader(7),
+            Action::Level(Level::Master),
+        );
         // A press does not fit a fader, REAPER does not exist on the desktop.
-        p.set(Layer::Desktop, Control::Fader(1), Action::Press(Press::Stop));
+        p.set(
+            Layer::Desktop,
+            Control::Fader(1),
+            Action::Press(Press::Stop),
+        );
         p.set(Layer::Desktop, Control::Fader(2), Action::Reaper);
-        assert_eq!(p.action(Layer::Desktop, Control::Fader(1)).key(), "volume:mic");
-        assert_eq!(p.action(Layer::Desktop, Control::Fader(2)).key(), "volume:player");
+        assert_eq!(
+            p.action(Layer::Desktop, Control::Fader(1)).key(),
+            "volume:mic"
+        );
+        assert_eq!(
+            p.action(Layer::Desktop, Control::Fader(2)).key(),
+            "volume:player"
+        );
         let back = Preset::parse("Mine", &p.to_toml());
         assert_eq!(back, p);
-        let partial = Preset::parse("P", "[desktop]\nplay = \"player:next\"\nbogus = \"x\"\nfader1 = \"nope\"\n");
-        assert_eq!(partial.action(Layer::Desktop, Control::Fader(0)).key(), "volume:master");
+        let partial = Preset::parse(
+            "P",
+            "[desktop]\nplay = \"player:next\"\nbogus = \"x\"\nfader1 = \"nope\"\n",
+        );
+        assert_eq!(
+            partial.action(Layer::Desktop, Control::Fader(0)).key(),
+            "volume:master"
+        );
         assert_eq!(
             partial
-                .action(Layer::Desktop, Control::Transport(crate::controls::Transport::Play))
+                .action(
+                    Layer::Desktop,
+                    Control::Transport(crate::controls::Transport::Play)
+                )
                 .key(),
             "player:next"
         );

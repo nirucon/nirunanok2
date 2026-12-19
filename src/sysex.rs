@@ -88,8 +88,14 @@ pub fn decode7(data: &[u8]) -> Vec<u8> {
 pub enum Reply {
     /// The answer to a device inquiry: a KORG nanoKONTROL2 on this global
     /// channel, with its firmware version bytes.
-    Identity { channel: u8, version: [u8; 4] },
-    Scene { channel: u8, scene: Scene },
+    Identity {
+        channel: u8,
+        version: [u8; 4],
+    },
+    Scene {
+        channel: u8,
+        scene: Scene,
+    },
     LoadOk,
     LoadError,
     WriteOk,
@@ -383,7 +389,13 @@ mod tests {
         let s = Scene::factory();
         let m = scene_dump(0, &s);
         assert_eq!(m.len(), 7 + 6 + 388 + 1);
-        assert_eq!(parse(&m), Reply::Scene { channel: 0, scene: s });
+        assert_eq!(
+            parse(&m),
+            Reply::Scene {
+                channel: 0,
+                scene: s
+            }
+        );
         assert_eq!(
             parse(&[0xF0, 0x42, 0x40, 0x00, 0x01, 0x13, 0x00, 0x5F, 0x23, 0x00, 0xF7]),
             Reply::LoadOk
@@ -402,15 +414,13 @@ mod tests {
     fn factory_scene_is_plausible_and_matches_the_capture() {
         let s = Scene::factory();
         s.plausible().unwrap();
-        assert_eq!(s.cc_map(), {
-            let m = CcMap::from_entries(
-                Control::all()
-                    .into_iter()
-                    .map(|c| (c, Some(0), c.factory_cc()))
-                    .collect(),
-            );
-            m
-        });
+        let expected = CcMap::from_entries(
+            Control::all()
+                .into_iter()
+                .map(|c| (c, Some(0), c.factory_cc()))
+                .collect(),
+        );
+        assert_eq!(s.cc_map(), expected);
         assert_eq!(s.behaviour(Control::Solo(0)), Some(Behaviour::Toggle));
         // Known offsets from KORG's table.
         assert_eq!(s.0[3 + 3], 0); // group 1 slider CC
@@ -428,7 +438,10 @@ mod tests {
         let s = Scene::factory();
         let e = s.with_external_leds();
         assert!(e.led_external());
-        assert_eq!(e.behaviour(Control::Transport(Transport::Play)), Some(Behaviour::Momentary));
+        assert_eq!(
+            e.behaviour(Control::Transport(Transport::Play)),
+            Some(Behaviour::Momentary)
+        );
         let allowed = Scene::led_change_positions();
         for i in s.diff(&e) {
             assert!(allowed.contains(&i), "byte {i} changed");

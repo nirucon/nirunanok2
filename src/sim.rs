@@ -64,8 +64,16 @@ pub fn simulate(scene_file: Option<PathBuf>) -> i32 {
     let mut asm = sysex::Assembler::default();
     loop {
         let mut fds = [
-            libc::pollfd { fd: seq.fd(), events: libc::POLLIN, revents: 0 },
-            libc::pollfd { fd: wake_rx.fd(), events: libc::POLLIN, revents: 0 },
+            libc::pollfd {
+                fd: seq.fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            },
+            libc::pollfd {
+                fd: wake_rx.fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            },
         ];
         unsafe { libc::poll(fds.as_mut_ptr(), 2, -1) };
         if fds[1].revents != 0 {
@@ -77,7 +85,8 @@ pub fn simulate(scene_file: Option<PathBuf>) -> i32 {
                     ["move", c, v] => {
                         if let (Some(c), Ok(v)) = (Control::from_key(c), v.parse::<u8>()) {
                             let (_, cc, _) = current.assignment(c);
-                            let _ = seq.send_cc(port, None, current.global_channel(), cc, v.min(127));
+                            let _ =
+                                seq.send_cc(port, None, current.global_channel(), cc, v.min(127));
                         }
                     }
                     ["press", c] => {
@@ -92,7 +101,8 @@ pub fn simulate(scene_file: Option<PathBuf>) -> i32 {
                                 _ => {
                                     let on = toggles.entry(c).or_insert(false);
                                     *on = !*on;
-                                    let _ = seq.send_cc(port, None, ch, cc, if *on { 127 } else { 0 });
+                                    let _ =
+                                        seq.send_cc(port, None, ch, cc, if *on { 127 } else { 0 });
                                 }
                             }
                         }
@@ -102,7 +112,9 @@ pub fn simulate(scene_file: Option<PathBuf>) -> i32 {
             }
         }
         if fds[0].revents != 0 {
-            let Ok(events) = seq.read_events() else { continue };
+            let Ok(events) = seq.read_events() else {
+                continue;
+            };
             for ev in events {
                 if std::env::var_os("NIRUNANOK2_DEBUG").is_some() {
                     eprintln!("simulate: {ev:?}");
@@ -113,7 +125,9 @@ pub fn simulate(scene_file: Option<PathBuf>) -> i32 {
                     }
                     Event::Sysex { source, data } => {
                         for msg in asm.push(&data) {
-                            if let Some(answer) = answer(&msg, &mut current, &mut scene, scene_file.as_ref()) {
+                            if let Some(answer) =
+                                answer(&msg, &mut current, &mut scene, scene_file.as_ref())
+                            {
                                 if let Err(e) = seq.send_sysex(port, Some(source), &answer) {
                                     eprintln!("simulate: cannot answer: {e}");
                                 }
@@ -129,14 +143,33 @@ pub fn simulate(scene_file: Option<PathBuf>) -> i32 {
 }
 
 fn ack(ch: u8, a: u8) -> Vec<u8> {
-    vec![0xF0, 0x42, 0x40 | ch, 0x00, 0x01, 0x13, 0x00, 0x5F, a, 0x00, 0xF7]
+    vec![
+        0xF0,
+        0x42,
+        0x40 | ch,
+        0x00,
+        0x01,
+        0x13,
+        0x00,
+        0x5F,
+        a,
+        0x00,
+        0xF7,
+    ]
 }
 
 /// What the box answers to a message.
-fn answer(msg: &[u8], current: &mut Scene, stored: &mut Scene, file: Option<&PathBuf>) -> Option<Vec<u8>> {
+fn answer(
+    msg: &[u8],
+    current: &mut Scene,
+    stored: &mut Scene,
+    file: Option<&PathBuf>,
+) -> Option<Vec<u8>> {
     let ch = current.global_channel();
     if msg == sysex::DEVICE_INQUIRY {
-        return Some(vec![0xF0, 0x7E, ch, 0x06, 0x02, 0x42, 0x13, 0x01, 0x00, 0x00, 0x01, 0x00, 0x02, 0x00, 0xF7]);
+        return Some(vec![
+            0xF0, 0x7E, ch, 0x06, 0x02, 0x42, 0x13, 0x01, 0x00, 0x00, 0x01, 0x00, 0x02, 0x00, 0xF7,
+        ]);
     }
     // Messages for another global channel are not for this box.
     if msg.len() > 3 && msg[1] == 0x42 && msg[2] != 0x40 | ch {
@@ -168,10 +201,17 @@ pub fn monitor(name: &str) -> i32 {
         eprintln!("monitor: cannot open the sequencer");
         return 1;
     };
-    let Ok(port) = seq.create_port("in", seq::CAP_WRITE | seq::CAP_SUBS_WRITE, seq::TYPE_MIDI_GENERIC | seq::TYPE_APPLICATION) else {
+    let Ok(port) = seq.create_port(
+        "in",
+        seq::CAP_WRITE | seq::CAP_SUBS_WRITE,
+        seq::TYPE_MIDI_GENERIC | seq::TYPE_APPLICATION,
+    ) else {
         return 1;
     };
-    let me = Addr { client: seq.client(), port };
+    let me = Addr {
+        client: seq.client(),
+        port,
+    };
     let mut found = name.split_once(':').and_then(|(c, p)| {
         Some(Addr {
             client: c.parse().ok()?,
@@ -198,20 +238,33 @@ pub fn monitor(name: &str) -> i32 {
         return 1;
     };
     if let Err(e) = seq.subscribe(src, me) {
-        eprintln!("monitor: cannot subscribe to {}:{}: {e}", src.client, src.port);
+        eprintln!(
+            "monitor: cannot subscribe to {}:{}: {e}",
+            src.client, src.port
+        );
         return 1;
     }
     if std::env::var_os("NIRUNANOK2_DEBUG").is_some() {
-        eprintln!("monitor: {}:{} -> {}:{}", src.client, src.port, me.client, me.port);
+        eprintln!(
+            "monitor: {}:{} -> {}:{}",
+            src.client, src.port, me.client, me.port
+        );
     }
     println!("ready");
     let _ = std::io::stdout().flush();
     loop {
-        let mut fds = [libc::pollfd { fd: seq.fd(), events: libc::POLLIN, revents: 0 }];
+        let mut fds = [libc::pollfd {
+            fd: seq.fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        }];
         unsafe { libc::poll(fds.as_mut_ptr(), 1, -1) };
         if let Ok(events) = seq.read_events() {
             for ev in events {
-                if let Event::Cc { channel, cc, value, .. } = ev {
+                if let Event::Cc {
+                    channel, cc, value, ..
+                } = ev
+                {
                     println!("cc {} {cc} {value}", channel + 1);
                 }
             }

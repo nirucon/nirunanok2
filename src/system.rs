@@ -8,7 +8,7 @@ use crate::audio::{self, AppStreams, Slots};
 use crate::wake::Waker;
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -103,7 +103,10 @@ impl System {
                 return;
             }
         }
-        if s.queue.iter().any(|j| *j == job && !matches!(j, Job::Press(_))) {
+        if s.queue
+            .iter()
+            .any(|j| *j == job && !matches!(j, Job::Press(_)))
+        {
             return;
         }
         s.queue.push_back(job);
@@ -184,7 +187,10 @@ fn worker(shared: Arc<(Mutex<Shared>, Condvar)>, waker: Waker) {
 fn apps(shared: &Arc<(Mutex<Shared>, Condvar)>, fresh: bool) -> (Vec<AppStreams>, Slots) {
     let (m, _) = &**shared;
     if let Ok(s) = m.lock() {
-        if !fresh && s.apps_read.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
+        if !fresh
+            && s.apps_read
+                .is_some_and(|t| t.elapsed() < Duration::from_secs(1))
+        {
             return (s.apps.clone(), s.slots.clone());
         }
     }
@@ -210,7 +216,7 @@ fn app_for(shared: &Arc<(Mutex<Shared>, Condvar)>, level: &Level) -> Option<AppS
 }
 
 fn run(argv: &[&str]) -> bool {
-    Command::new(argv[0])
+    crate::env::command(argv[0])
         .args(&argv[1..])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -220,7 +226,7 @@ fn run(argv: &[&str]) -> bool {
 }
 
 fn output(argv: &[&str]) -> Option<String> {
-    let o = Command::new(argv[0])
+    let o = crate::env::command(argv[0])
         .args(&argv[1..])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -276,7 +282,10 @@ fn run_job(shared: &Arc<(Mutex<Shared>, Condvar)>, job: Job) -> Vec<Outcome> {
             if ok {
                 Vec::new()
             } else {
-                vec![Outcome::Problem(format!("{} could not be set", level.label()))]
+                vec![Outcome::Problem(format!(
+                    "{} could not be set",
+                    level.label()
+                ))]
             }
         }
         Job::Press(p) => press(shared, p),
@@ -287,7 +296,10 @@ fn run_job(shared: &Arc<(Mutex<Shared>, Condvar)>, job: Job) -> Vec<Outcome> {
         Job::Leds => vec![Outcome::Leds(read_leds(shared))],
         Job::Apps => {
             let (list, slots) = apps(shared, true);
-            vec![Outcome::Apps(list.into_iter().map(|a| a.name).collect(), slots)]
+            vec![Outcome::Apps(
+                list.into_iter().map(|a| a.name).collect(),
+                slots,
+            )]
         }
     }
 }
@@ -322,7 +334,7 @@ fn press(shared: &Arc<(Mutex<Shared>, Condvar)>, p: Press) -> Vec<Outcome> {
         Press::Dnd => run(&["niructl", "dnd", "toggle"]),
         Press::NightLightToggle => run(&["niructl", "nightlight", "toggle"]),
         Press::Dictate => run(&["nirudictate", "toggle"]),
-        Press::Run(argv) => Command::new(&argv[0])
+        Press::Run(argv) => crate::env::command(&argv[0])
             .args(&argv[1..])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -338,7 +350,10 @@ fn press(shared: &Arc<(Mutex<Shared>, Condvar)>, p: Press) -> Vec<Outcome> {
     };
     let mut out = Vec::new();
     if !ok {
-        out.push(Outcome::Problem(format!("{} did not work", crate::actions::Action::Press(p.clone()).label())));
+        out.push(Outcome::Problem(format!(
+            "{} did not work",
+            crate::actions::Action::Press(p.clone()).label()
+        )));
     }
     // A press changes what the LEDs show.
     if matches!(
@@ -368,7 +383,6 @@ fn read_level(shared: &Arc<(Mutex<Shared>, Condvar)>, l: &Level) -> Option<u8> {
             let k = s
                 .lines()
                 .find_map(|l| l.trim().strip_prefix("current:"))?
-                .trim()
                 .split_whitespace()
                 .next()?
                 .parse()
@@ -458,7 +472,9 @@ impl Eq {
     /// -12 to +12 dB on a knob (preamp -12 to +6), centre 0 dB.
     pub fn cc(&self, l: &Level) -> u8 {
         match l {
-            Level::EqPreamp => (((self.preamp + 12.0) / 18.0 * 127.0).round()).clamp(0.0, 127.0) as u8,
+            Level::EqPreamp => {
+                (((self.preamp + 12.0) / 18.0 * 127.0).round()).clamp(0.0, 127.0) as u8
+            }
             Level::EqBand(n) => {
                 let db = self.bands[usize::from(*n) - 1];
                 (((db + 12.0) / 24.0 * 127.0).round()).clamp(0.0, 127.0) as u8
@@ -516,7 +532,9 @@ fn eq_send(line: &str) -> std::io::Result<()> {
 fn eq_set(shared: &Arc<(Mutex<Shared>, Condvar)>, l: &Level, v: u8) -> Vec<Outcome> {
     let line = {
         let (m, _) = &**shared;
-        let Ok(mut s) = m.lock() else { return Vec::new() };
+        let Ok(mut s) = m.lock() else {
+            return Vec::new();
+        };
         let eq = s.eq.get_or_insert_with(Eq::load);
         eq.set(l, v);
         eq.json()
@@ -526,7 +544,7 @@ fn eq_set(shared: &Arc<(Mutex<Shared>, Condvar)>, l: &Level, v: u8) -> Vec<Outco
     }
     // The helper is not running: start it (NIRUAMP does the same) and try
     // again for a few seconds.
-    if Command::new("niruamp")
+    if crate::env::command("niruamp")
         .arg("eq-host")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -537,7 +555,9 @@ fn eq_set(shared: &Arc<(Mutex<Shared>, Condvar)>, l: &Level, v: u8) -> Vec<Outco
         })
         .is_err()
     {
-        return vec![Outcome::Problem("NIRUAMP is not installed (its equalizer moves with the knobs)".into())];
+        return vec![Outcome::Problem(
+            "NIRUAMP is not installed (its equalizer moves with the knobs)".into(),
+        )];
     }
     let until = Instant::now() + Duration::from_secs(5);
     while Instant::now() < until {
@@ -563,7 +583,9 @@ mod tests {
 
     #[test]
     fn equalizer() {
-        let mut eq = Eq::parse("[eq]\nenabled = false\npreamp = -3.0\nbands = [0, 1.5, 0, 0, 0, 0, 0, 0, 0, -12]\n");
+        let mut eq = Eq::parse(
+            "[eq]\nenabled = false\npreamp = -3.0\nbands = [0, 1.5, 0, 0, 0, 0, 0, 0, 0, -12]\n",
+        );
         assert_eq!(eq.bands[1], 1.5);
         assert_eq!(eq.cc(&Level::EqBand(10)), 0);
         eq.set(&Level::EqBand(2), 64);
@@ -604,7 +626,11 @@ mod tests {
         let q = sys.shared.0.lock().unwrap().queue.clone();
         assert_eq!(
             q,
-            [Job::Set(Level::Master, 9), Job::Set(Level::Mic, 5), Job::Leds]
+            [
+                Job::Set(Level::Master, 9),
+                Job::Set(Level::Mic, 5),
+                Job::Leds
+            ]
         );
     }
 }

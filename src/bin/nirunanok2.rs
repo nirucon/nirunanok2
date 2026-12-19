@@ -37,7 +37,9 @@ fn main() {
             }
         }
         ["lights", "on"] => {
-            let r = lights::activate(&mut lights::ServiceBox, &config::backups_dir(), &mut |s| println!("{s}"));
+            let r = lights::activate(&mut lights::ServiceBox, &config::backups_dir(), &mut |s| {
+                println!("{s}")
+            });
             match r {
                 Ok(lights::Done::AlreadyOn) => {
                     println!("The status lights were already on.");
@@ -98,7 +100,11 @@ fn status(as_json: bool) -> i32 {
     match v.get("device").filter(|d| !d.is_null()) {
         Some(d) => println!(
             "nanoKONTROL2: connected ({}, port {}), LEDs {}, buttons {}",
-            if d["usb"].as_bool() == Some(true) { "USB" } else { "sequencer" },
+            if d["usb"].as_bool() == Some(true) {
+                "USB"
+            } else {
+                "sequencer"
+            },
             d["port"].as_str().unwrap_or("?"),
             d["leds"].as_str().unwrap_or("?"),
             d["buttons"].as_str().unwrap_or("?")
@@ -108,13 +114,21 @@ fn status(as_json: bool) -> i32 {
     println!(
         "layer: {}{}",
         v["layer"].as_str().unwrap_or("?"),
-        if v["forced"].as_bool() == Some(true) { " (chosen by hand)" } else { "" }
+        if v["forced"].as_bool() == Some(true) {
+            " (chosen by hand)"
+        } else {
+            ""
+        }
     );
     println!("preset: {}", v["preset"].as_str().unwrap_or("?"));
     println!(
         "REAPER port: {} (\"NIRUX nanoKONTROL2\"), REAPER report: {}",
         v["reaper_port"].as_str().unwrap_or("?"),
-        if v["reaper_seen"].as_bool() == Some(true) { "yes" } else { "none yet" }
+        if v["reaper_seen"].as_bool() == Some(true) {
+            "yes"
+        } else {
+            "none yet"
+        }
     );
     0
 }

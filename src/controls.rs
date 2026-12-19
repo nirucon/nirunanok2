@@ -279,7 +279,10 @@ mod tests {
         assert_eq!(m.control(0, 71), Some(Control::Rec(7)));
         assert_eq!(m.control(0, 41), Some(Control::Transport(Transport::Play)));
         assert_eq!(m.control(0, 46), Some(Control::Transport(Transport::Cycle)));
-        assert_eq!(m.control(0, 62), Some(Control::Transport(Transport::MarkerNext)));
+        assert_eq!(
+            m.control(0, 62),
+            Some(Control::Transport(Transport::MarkerNext))
+        );
         assert_eq!(m.control(0, 100), None);
     }
 }
