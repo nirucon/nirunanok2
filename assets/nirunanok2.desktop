@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NIRUNANOK2
+GenericName=nanoKONTROL2 Settings
+Comment=See and set what each control of the KORG nanoKONTROL2 does, on the desktop and in REAPER
+Exec=nirunanok2
+Icon=nirunanok2
+Terminal=false
+Categories=Settings;Audio;AudioVideo;
+Keywords=korg;nanokontrol2;midi;controller;faders;reaper;volume;
+StartupWMClass=nirunanok2
