@@ -1,0 +1,56 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+          components: rustfmt, clippy
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools xvfb imagemagick fonts-dejavu-core
+          sudo modprobe snd-seq 2>/dev/null || sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe snd-seq || true
+          sudo chmod a+rw /dev/snd/seq 2>/dev/null || true
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --release --locked --target x86_64-unknown-linux-musl
+      - name: Verify the release identity and static programs
+        run: |
+          R=target/x86_64-unknown-linux-musl/release
+          for b in nirunanok2d nirunanok2; do
+            test "$($R/$b --version)" = "$b ${GITHUB_REF_NAME#v}"
+            if ldd $R/$b 2>&1 | grep -q '=>'; then echo "::error::$b is dynamically linked"; exit 1; fi
+          done
+          tests/sim.sh $R
+          if [ -x tests/xvfb.sh ]; then tests/xvfb.sh $R; fi
+      - name: Collect assets
+        run: |
+          R=target/x86_64-unknown-linux-musl/release
+          mkdir -p dist
+          cp $R/nirunanok2d $R/nirunanok2 assets/nirunanok2.desktop assets/nirunanok2.svg nirux-app dist/
+          while read -r kind src _; do
+            case $kind in ''|'#'*|post|pkg|needs|gendesktop) continue ;; esac
+            test -f "dist/$src" || { echo "::error::nirux-app names $src, which is not an asset"; exit 1; }
+          done < nirux-app
+          cd dist && sha256sum nirunanok2d nirunanok2 nirunanok2.desktop nirunanok2.svg nirux-app > SHA256SUMS && cat SHA256SUMS
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          make_latest: true
+          files: |
+            dist/nirunanok2d
+            dist/nirunanok2
+            dist/nirunanok2.desktop
+            dist/nirunanok2.svg
+            dist/nirux-app
+            dist/SHA256SUMS
+          generate_release_notes: true

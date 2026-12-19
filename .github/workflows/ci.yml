@@ -1,0 +1,31 @@
+name: ci
+# Format, lint, tests and the simulated box on every push. Nothing is
+# uploaded as an artifact.
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+          components: rustfmt, clippy
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools xvfb imagemagick fonts-dejavu-core
+          # The simulated box needs the ALSA sequencer (skipped without it).
+          sudo modprobe snd-seq 2>/dev/null || sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe snd-seq || true
+          sudo chmod a+rw /dev/snd/seq 2>/dev/null || true
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --locked
+      - run: tests/sim.sh target/debug
+      - name: The window in Xvfb
+        run: if [ -x tests/xvfb.sh ]; then tests/xvfb.sh target/debug; fi

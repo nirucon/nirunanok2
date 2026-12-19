@@ -54,6 +54,7 @@ fn main() {
             return;
         }
     };
+    log_to_file();
     let code = match service::Service::new() {
         Ok(mut s) => s.run(),
         Err(e) => {
@@ -63,4 +64,27 @@ fn main() {
     };
     drop(lock);
     std::process::exit(code);
+}
+
+/// Started from the session (no terminal): messages go to
+/// ~/.local/state/nirunanok2/service.log, kept under 256 KiB.
+fn log_to_file() {
+    if unsafe { libc::isatty(2) } == 1 {
+        return;
+    }
+    let dir = std::env::var_os("XDG_STATE_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| nirunanok2::config::home().join(".local/state"))
+        .join("nirunanok2");
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join("service.log");
+    if std::fs::metadata(&path).is_ok_and(|m| m.len() > 256 * 1024) {
+        let _ = std::fs::rename(&path, dir.join("service.log.1"));
+    }
+    if let Ok(f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+        use std::os::fd::AsRawFd;
+        unsafe { libc::dup2(f.as_raw_fd(), 2) };
+        eprintln!("nirunanok2d {} started (pid {})", env!("CARGO_PKG_VERSION"), std::process::id());
+    }
 }

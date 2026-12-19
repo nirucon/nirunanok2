@@ -1,0 +1,10 @@
+# What NIRUX stages for nirunanok2 as an app of a program generation (nirux
+# docs/design/gui-generations.md). Each source is a release asset listed in
+# SHA256SUMS.
+bin nirunanok2d
+bin nirunanok2
+desktop nirunanok2.desktop
+icon nirunanok2.svg
+# Starts the service with the session (an XDG autostart entry) and replaces
+# a running one after an update: app_post_nirunanok2 in nirux src/53-apps.sh.
+post nirunanok2
