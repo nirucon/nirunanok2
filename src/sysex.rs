@@ -481,10 +481,19 @@ mod tests {
         assert!(!real.led_external());
         assert_eq!(real.behaviour(Control::Rec(7)), Some(Behaviour::Toggle));
         let msg = scene_dump(0, &real);
-        assert_eq!(parse(&msg), Reply::Scene { channel: 0, scene: real.clone() });
+        assert_eq!(
+            parse(&msg),
+            Reply::Scene {
+                channel: 0,
+                scene: real.clone()
+            }
+        );
         let ext = real.with_external_leds();
         assert_eq!(real.diff(&ext).len(), 1 + 24 + 11);
         // Only the custom DAW block differs from our idea of the factory.
-        assert!(real.diff(&Scene::factory()).iter().all(|i| (318..339).contains(i)));
+        assert!(real
+            .diff(&Scene::factory())
+            .iter()
+            .all(|i| (318..339).contains(i)));
     }
 }

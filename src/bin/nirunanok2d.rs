@@ -82,9 +82,17 @@ fn log_to_file() {
     if std::fs::metadata(&path).is_ok_and(|m| m.len() > 256 * 1024) {
         let _ = std::fs::rename(&path, dir.join("service.log.1"));
     }
-    if let Ok(f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+    if let Ok(f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+    {
         use std::os::fd::AsRawFd;
         unsafe { libc::dup2(f.as_raw_fd(), 2) };
-        eprintln!("nirunanok2d {} started (pid {})", env!("CARGO_PKG_VERSION"), std::process::id());
+        eprintln!(
+            "nirunanok2d {} started (pid {})",
+            env!("CARGO_PKG_VERSION"),
+            std::process::id()
+        );
     }
 }
