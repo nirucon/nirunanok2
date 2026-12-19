@@ -468,4 +468,23 @@ mod tests {
         let out = a.push(&[2, 0xF7, 0x99, 0xF0, 0xF7]);
         assert_eq!(out, vec![vec![0xF0, 0x42, 1, 2, 0xF7], vec![0xF0, 0xF7]]);
     }
+
+    /// The owner's box (firmware 3.0.1.0), read on 2026-12-19: factory CC
+    /// mode, toggle buttons, LEDs internal.
+    #[test]
+    fn the_real_box() {
+        let hex = include_str!("../tests/fixtures/owner-scene.hex").trim();
+        let bytes = crate::ipc::unhex(hex).unwrap();
+        let real = Scene::from_bytes(&bytes).unwrap();
+        real.plausible().unwrap();
+        assert_eq!(real.cc_map(), Scene::factory().cc_map());
+        assert!(!real.led_external());
+        assert_eq!(real.behaviour(Control::Rec(7)), Some(Behaviour::Toggle));
+        let msg = scene_dump(0, &real);
+        assert_eq!(parse(&msg), Reply::Scene { channel: 0, scene: real.clone() });
+        let ext = real.with_external_leds();
+        assert_eq!(real.diff(&ext).len(), 1 + 24 + 11);
+        // Only the custom DAW block differs from our idea of the factory.
+        assert!(real.diff(&Scene::factory()).iter().all(|i| (318..339).contains(i)));
+    }
 }

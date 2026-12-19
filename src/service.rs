@@ -539,6 +539,7 @@ impl Service {
         };
         if let Some(d) = self.device.take() {
             let _ = self.seq.unsubscribe(d.addr, me);
+            let _ = self.seq.unsubscribe(me, d.addr);
             log(&format!("{} went away", d.name));
             self.player = None;
             self.focus.stop();
@@ -558,6 +559,11 @@ impl Service {
             log(&format!("cannot listen to {name}: {e}"));
             self.rescan_at = Some(now() + Duration::from_secs(2));
             return;
+        }
+        // A kernel MIDI port opens its output only for a subscriber: without
+        // this connection SysEx and LED messages fail with ENODEV.
+        if let Err(e) = self.seq.subscribe(me, addr) {
+            log(&format!("cannot send to {name}: {e}"));
         }
         log(&format!("{name} at {}:{}", addr.client, addr.port));
         self.device = Some(Device {
