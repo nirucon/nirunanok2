@@ -38,6 +38,8 @@ moves with it. Click a control, pick what it does. Tabs for the Desktop and
 REAPER layers, presets you can save, rename and switch, and Restore default.
 Test mode shows what the box sends without doing anything.
 
+Keys: Tab (or 1 and 2) switches tab, Enter changes the selected control, `p` presets, `l` status lights, `t` test mode, Esc closes, Ctrl+Q quits.
+
 ## Install
 
 On NIRUX: `nirux extras install nirunanok2`. The service then starts with the
