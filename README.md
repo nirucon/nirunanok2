@@ -19,6 +19,9 @@ the desktop, and a REAPER controller while REAPER has the focus.
   tracks 1 to 8, knobs their pan, S/M/R solo, mute and record arm, the
   transport is REAPER's, CYCLE turns loop recording on and off, TRACK < >
   select tracks and the MARKER buttons set and find markers.
+  REAPER has to use JACK as its audio system (PipeWire's JACK, as on NIRUX
+  studio setups): with ALSA as audio system REAPER only opens raw MIDI
+  devices and does not see the port. `reaper-suite --nanok2 status` tells.
 - **CYCLE + MARKER SET** switches layer by hand (until the focus moves between
   REAPER and another program).
 - **Soft takeover.** A fader or knob takes over a value only once it has

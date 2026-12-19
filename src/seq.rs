@@ -41,6 +41,7 @@ pub const CAP_SUBS_WRITE: u32 = 1 << 6;
 pub const CAP_NO_EXPORT: u32 = 1 << 7;
 
 pub const TYPE_MIDI_GENERIC: u32 = 1 << 1;
+pub const TYPE_HARDWARE: u32 = 1 << 16;
 pub const TYPE_SOFTWARE: u32 = 1 << 17;
 pub const TYPE_PORT: u32 = 1 << 19;
 pub const TYPE_APPLICATION: u32 = 1 << 20;

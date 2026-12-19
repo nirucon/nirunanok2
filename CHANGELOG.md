@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 (2026-12-19)
+
+- The REAPER port is a hardware-type sequencer port, so PipeWire offers it
+  to REAPER on JACK as "Midi-Bridge:NIRUX nanoKONTROL2" (an application
+  port was not listed).
+
 ## 0.1.0 (2026-12-19)
 
 - First release: the nanoKONTROL2 service `nirunanok2d` (Desktop and REAPER

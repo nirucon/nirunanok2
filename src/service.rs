@@ -239,7 +239,10 @@ impl Service {
                 | seq::CAP_WRITE
                 | seq::CAP_SUBS_WRITE
                 | seq::CAP_DUPLEX,
-            seq::TYPE_MIDI_GENERIC | seq::TYPE_SOFTWARE | seq::TYPE_APPLICATION | seq::TYPE_PORT,
+            // PipeWire gives REAPER (on JACK) only physical ports, and it
+            // counts a sequencer port as physical by HARDWARE or PORT: with
+            // exactly this type REAPER lists "Midi-Bridge:NIRUX nanoKONTROL2".
+            seq::TYPE_MIDI_GENERIC | seq::TYPE_HARDWARE | seq::TYPE_PORT,
         )?;
         let me = Addr {
             client: seq.client(),
