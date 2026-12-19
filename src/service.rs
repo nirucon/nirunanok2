@@ -1374,6 +1374,107 @@ impl Service {
 /// Takes DISPLAY, XAUTHORITY and the session bus from this user's NIRUWM:
 /// a service started over SSH (an update) or left from an earlier login
 /// then talks to the session that runs now.
+/// The processes of this user named `name`, other than this one.
+pub fn processes_named(name: &str) -> Vec<i32> {
+    processes(name, false)
+}
+
+/// The other instances of this service: processes named `nirunanok2d` of
+/// this user with the same HOME (a test with its own HOME is another world).
+pub fn other_instances() -> Vec<i32> {
+    processes("nirunanok2d", true)
+}
+
+fn env_of(pid: i32, key: &str) -> Option<String> {
+    let env = std::fs::read(format!("/proc/{pid}/environ")).ok()?;
+    env.split(|&b| b == 0).find_map(|kv| {
+        let kv = String::from_utf8_lossy(kv);
+        let (k, v) = kv.split_once('=')?;
+        (k == key).then(|| v.to_string())
+    })
+}
+
+fn processes(name: &str, same_home: bool) -> Vec<i32> {
+    let home = std::env::var("HOME").ok();
+    let uid = unsafe { libc::getuid() };
+    let me = std::process::id() as i32;
+    let Ok(dir) = std::fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for e in dir.flatten() {
+        let Some(pid) = e.file_name().to_str().and_then(|s| s.parse::<i32>().ok()) else {
+            continue;
+        };
+        if pid == me {
+            continue;
+        }
+        let base = format!("/proc/{pid}");
+        if !std::fs::read_to_string(format!("{base}/comm")).is_ok_and(|c| c.trim() == name) {
+            continue;
+        }
+        let owner = std::fs::metadata(&base).map(|m| std::os::unix::fs::MetadataExt::uid(&m));
+        if owner.ok() == Some(uid) && (!same_home || env_of(pid, "HOME") == home) {
+            out.push(pid);
+        }
+    }
+    out
+}
+
+/// The variables of the session that the service and the programs it starts
+/// need: the X display, the session bus and, above all, XDG_RUNTIME_DIR
+/// (PipeWire's socket for wpctl, NPLAY's and NIRUAMP's sockets).
+pub const SESSION_VARS: [&str; 5] = [
+    "XDG_RUNTIME_DIR",
+    "DISPLAY",
+    "XAUTHORITY",
+    "DBUS_SESSION_BUS_ADDRESS",
+    "XDG_CURRENT_DESKTOP",
+];
+
+/// Run first in main, while the program has one thread: a service started
+/// outside the session (by an update over SSH, or from runit) takes the
+/// missing session variables from this user's NIRUWM, and XDG_RUNTIME_DIR
+/// from /run/user/UID when there is no NIRUWM. Returns the variables that
+/// are still missing, for the log.
+pub fn import_session_env() -> Vec<&'static str> {
+    let wm = processes_named("niruwm")
+        .first()
+        .and_then(|pid| std::fs::read(format!("/proc/{pid}/environ")).ok())
+        .unwrap_or_default();
+    let mut from_wm = std::collections::HashMap::new();
+    for kv in wm.split(|&b| b == 0) {
+        let kv = String::from_utf8_lossy(kv);
+        if let Some((k, v)) = kv.split_once('=') {
+            if !v.is_empty() {
+                from_wm.insert(k.to_string(), v.to_string());
+            }
+        }
+    }
+    let mut missing = Vec::new();
+    for k in SESSION_VARS {
+        if std::env::var_os(k).is_some_and(|v| !v.is_empty()) {
+            continue;
+        }
+        if let Some(v) = from_wm.get(k) {
+            std::env::set_var(k, v);
+            continue;
+        }
+        if k == "XDG_RUNTIME_DIR" {
+            let run = format!("/run/user/{}", unsafe { libc::getuid() });
+            let ours = std::fs::metadata(&run).is_ok_and(|m| {
+                std::os::unix::fs::MetadataExt::uid(&m) == unsafe { libc::getuid() }
+            });
+            if ours {
+                std::env::set_var(k, run);
+                continue;
+            }
+        }
+        missing.push(k);
+    }
+    missing
+}
+
 pub fn adopt_session_env() {
     let uid = unsafe { libc::getuid() };
     let Ok(dir) = std::fs::read_dir("/proc") else {

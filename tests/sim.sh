@@ -121,4 +121,28 @@ st | grep -q '"buttons":"toggle"' || fail "buttons not toggle after restore"
 # The box goes away and comes back.
 echo quit >&3; exec 3>&-
 wait_for '"connected":false'
+
+# One service per user whatever its runtime directory: a second start exits,
+# and --replace stops an instance that lives under another runtime directory
+# (as one started outside the session would).
+OLD=$(st | sed -n 's/.*"pid":\([0-9]*\).*/\1/p')
+OLD=${OLD:-$(pgrep -u "$(id -u)" -x nirunanok2d | while read -r p; do tr '\0' '\n' < /proc/$p/environ | grep -qx "HOME=$HOME" && echo "$p"; done | head -1)}
+[ -n "$OLD" ] || fail "cannot find the running service"
+mkdir -p "$T/run2" && chmod 700 "$T/run2"
+XDG_RUNTIME_DIR=$T/run2 timeout 5 "$BIN/nirunanok2d" > "$T/d2.log" 2>&1 || fail "a second start did not exit quietly"
+kill -0 "$OLD" 2>/dev/null || fail "a second start stopped the first"
+XDG_RUNTIME_DIR=$T/run2 "$BIN/nirunanok2d" --replace > "$T/d3.log" 2>&1 &
+PIDS+=($!)
+for _ in $(seq 1 50); do kill -0 "$OLD" 2>/dev/null || break; sleep 0.1; done
+kill -0 "$OLD" 2>/dev/null && fail "--replace did not stop the instance under another runtime dir"
+for _ in $(seq 1 50); do [ -S "$T/run2/nirunanok2/control.sock" ] && break; sleep 0.1; done
+[ -S "$T/run2/nirunanok2/control.sock" ] || fail "the replacement did not start"
+
+# Without XDG_RUNTIME_DIR and without a session it says so in its log.
+kill "${PIDS[-1]}" 2>/dev/null; sleep 0.5
+env -u XDG_RUNTIME_DIR -u DISPLAY "$BIN/nirunanok2d" > "$T/d4.log" 2>&1 &
+PIDS+=($!)
+sleep 0.8
+LOG=$HOME/.local/state/nirunanok2/service.log
+grep -q 'runtime dir /run/user/\|XDG_RUNTIME_DIR is not set' "$LOG" || fail "no word about the runtime dir: $(cat "$LOG")"
 echo "sim: ok"

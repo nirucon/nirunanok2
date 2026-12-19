@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.2 (2026-12-19)
+
+- A service started outside the session (an update over SSH, runit) takes
+  XDG_RUNTIME_DIR, DISPLAY, XAUTHORITY and the session bus from this user's
+  NIRUWM before it starts, and XDG_RUNTIME_DIR from /run/user/UID without
+  NIRUWM. Before, volume, NPLAY, NIRUAMP's equalizer and the night light
+  failed in such a service.
+- One service per user, found by its process too: a second start exits, and
+  `--replace` stops an instance whatever runtime directory it uses.
+- The log says which runtime directory the service uses, and what is missing
+  when it cannot find the session.
+
 ## 0.1.1 (2026-12-19)
 
 - The REAPER port is a hardware-type sequencer port, so PipeWire offers it

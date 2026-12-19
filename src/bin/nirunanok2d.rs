@@ -27,6 +27,25 @@ fn main() {
             }
         }
     }
+    // Before any thread starts and before any path is computed.
+    let missing = service::import_session_env();
+    // One service per user, found by its process as well as by its lock: an
+    // instance started outside the session may have its lock elsewhere.
+    let others = service::other_instances();
+    if !others.is_empty() && !replace {
+        return;
+    }
+    if replace {
+        for pid in &others {
+            unsafe { libc::kill(*pid, libc::SIGTERM) };
+        }
+        for _ in 0..40 {
+            if service::other_instances().is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    }
     let lock = match service::take_lock() {
         Ok(l) => l,
         Err(pid) if replace => {
@@ -55,6 +74,22 @@ fn main() {
         }
     };
     log_to_file();
+    for k in &missing {
+        eprintln!(
+            "nirunanok2d: {k} is not set and no NIRUWM session was found to take it from; {}",
+            if *k == "XDG_RUNTIME_DIR" {
+                "volume, NPLAY and NIRUAMP will not work until the service starts with the session"
+            } else {
+                "programs that need the display or the session bus may fail"
+            }
+        );
+    }
+    if let Some(r) = std::env::var_os("XDG_RUNTIME_DIR") {
+        eprintln!(
+            "nirunanok2d: runtime dir {}",
+            std::path::Path::new(&r).display()
+        );
+    }
     let code = match service::Service::new() {
         Ok(mut s) => s.run(),
         Err(e) => {
