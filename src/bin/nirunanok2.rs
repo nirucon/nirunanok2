@@ -14,6 +14,8 @@ const USAGE: &str = "Usage: nirunanok2                 the settings app
        nirunanok2 --version";
 
 fn main() {
+    // From a terminal over SSH: find the session's service (and display).
+    nirunanok2::service::import_session_env();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let a: Vec<&str> = args.iter().map(String::as_str).collect();
     let code = match a.as_slice() {

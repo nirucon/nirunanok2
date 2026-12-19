@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3 (2026-12-19)
+
+- `nirunanok2` (status, layer, lights and the app) also takes the session's
+  environment, so `nirunanok2 status` over SSH finds the session's service.
+
 ## 0.1.2 (2026-12-19)
 
 - A service started outside the session (an update over SSH, runit) takes
