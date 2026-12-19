@@ -1,0 +1,36 @@
+[package]
+name = "nirunanok2"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Nicklas Rudolfsson"]
+description = "NIRUNANOK2: the KORG nanoKONTROL2 on NIRUX. A service that drives the desktop and REAPER from the box, and a settings app with a live picture of it"
+repository = "https://github.com/nirucon/nirunanok2"
+readme = "README.md"
+
+[lib]
+name = "nirunanok2"
+path = "src/lib.rs"
+
+[[bin]]
+name = "nirunanok2d"
+path = "src/bin/nirunanok2d.rs"
+
+[[bin]]
+name = "nirunanok2"
+path = "src/bin/nirunanok2.rs"
+
+[dependencies]
+nirukit = { git = "https://github.com/nirucon/nirukit", tag = "v0.16.0" }
+x11rb = "0.13"
+libc = "0.2"
+toml = "0.8"
+serde_json = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+opt-level = 3
