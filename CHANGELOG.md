@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 (2026-12-21)
+
+- NIRUDAW focus mode: while NIRUDAW has the focus the box is in the REAPER
+  layer, so NIRUDAW 1.0.2 and later reads the "NIRUX nanoKONTROL2" port just
+  as REAPER does. New setting `daw_classes` (default `["nirudaw"]`); the
+  notice names the DAW.
+
 ## 0.1.3 (2026-12-19)
 
 - `nirunanok2` (status, layer, lights and the app) also takes the session's

@@ -21,6 +21,10 @@ pub struct Settings {
     pub auto_layer: bool,
     /// Window classes that count as REAPER.
     pub reaper_classes: Vec<String>,
+    /// Other DAWs that read the "NIRUX nanoKONTROL2" port the way REAPER
+    /// does (NIRUDAW): while one has the focus the box drives it, not the
+    /// desktop.
+    pub daw_classes: Vec<String>,
     /// A short notice when the layer changes or the box comes and goes.
     pub notify: bool,
     /// The MIDI channel (1-16) of the REAPER port.
@@ -38,6 +42,7 @@ impl Default for Settings {
             preset: DEFAULT_PRESET.into(),
             auto_layer: true,
             reaper_classes: vec!["REAPER".into()],
+            daw_classes: vec!["nirudaw".into()],
             notify: true,
             reaper_channel: 16,
             leds: true,
@@ -127,6 +132,15 @@ impl Settings {
         if let Some(v) = table.get("pickup_window").and_then(|v| v.as_integer()) {
             s.pickup_window = v.clamp(0, 20) as u8;
         }
+        if let Some(v) = table.get("daw_classes").and_then(|v| v.as_array()) {
+            // An empty list is allowed: no other DAW.
+            s.daw_classes = v
+                .iter()
+                .filter_map(|x| x.as_str())
+                .filter(|x| !x.is_empty())
+                .map(String::from)
+                .collect();
+        }
         if let Some(v) = table.get("reaper_classes").and_then(|v| v.as_array()) {
             let list: Vec<String> = v
                 .iter()
@@ -147,6 +161,11 @@ impl Settings {
             .iter()
             .map(|c| format!("\"{}\"", escape(c)))
             .collect();
+        let daws: Vec<String> = self
+            .daw_classes
+            .iter()
+            .map(|c| format!("\"{}\"", escape(c)))
+            .collect();
         format!(
             "# NIRUNANOK2: the KORG nanoKONTROL2 on NIRUX. Edit with the app\n\
              # (nirunanok2) or by hand; the service reads it again at once.\n\
@@ -154,6 +173,8 @@ impl Settings {
              # Switch to the REAPER layer while REAPER has the focus.\n\
              auto_layer = {}\n\
              reaper_classes = [{}]\n\
+             # Other DAWs that read the same port while they have the focus (NIRUDAW).\n\
+             daw_classes = [{}]\n\
              # A short notice when the layer changes or the box comes or goes.\n\
              notify = {}\n\
              # The MIDI channel of the \"NIRUX nanoKONTROL2\" port (reaper-suite expects 16).\n\
@@ -165,6 +186,7 @@ impl Settings {
             escape(&self.preset),
             self.auto_layer,
             classes.join(", "),
+            daws.join(", "),
             self.notify,
             self.reaper_channel,
             self.leds,
@@ -388,6 +410,18 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(Settings::parse(&s.to_toml()), s);
+        // A file from 0.1 (no daw_classes) gets NIRUDAW; an empty list
+        // turns it off.
+        let old = Settings::parse("reaper_classes = [\"REAPER\"]\n");
+        assert_eq!(old.daw_classes, vec!["nirudaw".to_string()]);
+        let none = Settings {
+            daw_classes: Vec::new(),
+            ..Default::default()
+        };
+        assert_eq!(
+            Settings::parse(&none.to_toml()).daw_classes,
+            Vec::<String>::new()
+        );
         let bad = Settings::parse("preset = \"../x\"\nreaper_channel = 40\nauto_layer = 1\n");
         assert_eq!(bad, Settings::default());
         assert_eq!(Settings::parse("not toml ["), Settings::default());

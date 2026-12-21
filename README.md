@@ -1,7 +1,7 @@
 # NIRUNANOK2
 
 The KORG nanoKONTROL2 on NIRUX: eight faders, eight knobs and 35 buttons for
-the desktop, and a REAPER controller while REAPER has the focus.
+the desktop, and a REAPER or NIRUDAW controller while one of them has the focus.
 
 **Status: beta** · Part of the [NIRUX](https://github.com/nirucon/nirux) suite · [MIT License](LICENSE)
 
@@ -22,6 +22,11 @@ the desktop, and a REAPER controller while REAPER has the focus.
   REAPER has to use JACK as its audio system (PipeWire's JACK, as on NIRUX
   studio setups): with ALSA as audio system REAPER only opens raw MIDI
   devices and does not see the port. `reaper-suite --nanok2 status` tells.
+- **NIRUDAW too.** While NIRUDAW (nirux-audio) has the focus the box is in the
+  same layer and NIRUDAW reads the same port: faders, knobs, S/M/R, the
+  transport, CYCLE, the markers and TRACK < > drive NIRUDAW the way they drive
+  REAPER. `daw_classes` in `settings.toml` lists such programs by window
+  class (default `["nirudaw"]`; an empty list turns it off).
 - **CYCLE + MARKER SET** switches layer by hand (until the focus moves between
   REAPER and another program).
 - **Soft takeover.** A fader or knob takes over a value only once it has

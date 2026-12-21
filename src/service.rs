@@ -614,8 +614,29 @@ impl Service {
         }
     }
 
+    /// REAPER or another DAW on the same port (NIRUDAW) has the focus.
     fn is_reaper(&self, class: Option<&str>) -> bool {
-        class.is_some_and(|c| self.settings.reaper_classes.iter().any(|r| r == c))
+        class.is_some_and(|c| {
+            self.settings
+                .reaper_classes
+                .iter()
+                .chain(self.settings.daw_classes.iter())
+                .any(|r| r == c)
+        })
+    }
+
+    /// The name of the DAW with the focus, for the notice.
+    fn daw_name(&self) -> &'static str {
+        match self.focused.as_deref() {
+            Some(c) if self.settings.daw_classes.iter().any(|d| d == c) => {
+                if c.eq_ignore_ascii_case("nirudaw") {
+                    "NIRUDAW"
+                } else {
+                    "the DAW"
+                }
+            }
+            _ => "REAPER",
+        }
     }
 
     fn update_layer(&mut self) {
@@ -638,10 +659,10 @@ impl Service {
             }
             if self.settings.notify && self.device.is_some() {
                 let body = match layer {
-                    Layer::Reaper => "Faders and buttons control REAPER",
-                    Layer::Desktop => "Faders and buttons control the desktop",
+                    Layer::Reaper => format!("Faders and buttons control {}", self.daw_name()),
+                    Layer::Desktop => "Faders and buttons control the desktop".to_string(),
                 };
-                notify(&format!("nanoKONTROL2: {} layer", layer.label()), body);
+                notify(&format!("nanoKONTROL2: {} layer", layer.label()), &body);
             }
             self.refresh_leds();
             self.broadcast_status();
