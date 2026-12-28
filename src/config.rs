@@ -25,7 +25,8 @@ pub struct Settings {
     /// does (NIRUDAW): while one has the focus the box drives it, not the
     /// desktop.
     pub daw_classes: Vec<String>,
-    /// A short notice when the layer changes or the box comes and goes.
+    /// A short notice when you change the layer by hand or the box comes and
+    /// goes (a change that follows the focus is silent).
     pub notify: bool,
     /// The MIDI channel (1-16) of the REAPER port.
     pub reaper_channel: u8,
@@ -175,7 +176,7 @@ impl Settings {
              reaper_classes = [{}]\n\
              # Other DAWs that read the same port while they have the focus (NIRUDAW).\n\
              daw_classes = [{}]\n\
-             # A short notice when the layer changes or the box comes or goes.\n\
+             # A short notice when you change the layer by hand or the box comes or goes.\n\
              notify = {}\n\
              # The MIDI channel of the \"NIRUX nanoKONTROL2\" port (reaper-suite expects 16).\n\
              reaper_channel = {}\n\

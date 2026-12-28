@@ -172,6 +172,12 @@ fn find_device(seq: &Seq) -> Option<(Addr, String, bool)> {
     best
 }
 
+/// Whether a layer change shows a notice: only one made by hand, with the box
+/// connected and notices on.
+fn layer_notice(notify: bool, connected: bool, manual: bool) -> bool {
+    notify && connected && manual
+}
+
 fn notify(title: &str, body: &str) {
     let title = title.to_string();
     let body = body.to_string();
@@ -509,7 +515,7 @@ impl Service {
         if changed {
             self.pickups.clear();
             self.update_named();
-            self.update_layer();
+            self.update_layer(false);
             self.refresh_leds();
             self.broadcast_status();
         }
@@ -607,7 +613,7 @@ impl Service {
             if self.is_reaper(self.focused.as_deref()) != was_reaper {
                 self.forced = None;
             }
-            self.update_layer();
+            self.update_layer(false);
         }
         if ended {
             self.focus_retry = Some(now() + Duration::from_secs(2));
@@ -639,7 +645,10 @@ impl Service {
         }
     }
 
-    fn update_layer(&mut self) {
+    /// `manual`: the user switched (CYCLE + MARKER SET, a LAYER button, the
+    /// CLI or the app). A switch that only follows the focus is silent: the
+    /// box's lights and the bar already show the layer.
+    fn update_layer(&mut self, manual: bool) {
         let auto = if self.settings.auto_layer && self.is_reaper(self.focused.as_deref()) {
             Layer::Reaper
         } else {
@@ -657,7 +666,7 @@ impl Service {
                     p.set_target(t, 0);
                 }
             }
-            if self.settings.notify && self.device.is_some() {
+            if layer_notice(self.settings.notify, self.device.is_some(), manual) {
                 let body = match layer {
                     Layer::Reaper => format!("Faders and buttons control {}", self.daw_name()),
                     Layer::Desktop => "Faders and buttons control the desktop".to_string(),
@@ -748,7 +757,7 @@ impl Service {
                 Some((other, _)) if other != t => {
                     // CYCLE + MARKER SET: switch layer.
                     self.forced = Some(self.layer.other());
-                    self.update_layer();
+                    self.update_layer(true);
                 }
                 Some((other, _)) => {
                     // The same button twice: the first press counts on its own.
@@ -869,7 +878,7 @@ impl Service {
             }
             Action::Press(Press::Layer) => {
                 self.forced = Some(self.layer.other());
-                self.update_layer();
+                self.update_layer(true);
             }
             Action::Press(p) => {
                 let call = match &p {
@@ -1358,7 +1367,7 @@ impl Service {
                     Some("reaper") => self.forced = Some(Layer::Reaper),
                     _ => self.forced = None,
                 }
-                self.update_layer();
+                self.update_layer(true);
                 self.reply(id, &json!({"ok":true,"layer":self.layer.key()}));
             }
             "apps" => {
@@ -1575,4 +1584,18 @@ pub fn take_lock() -> Result<std::fs::File, Option<i32>> {
     let _ = f.set_len(0);
     let _ = (&f).write_all(format!("{}\n", std::process::id()).as_bytes());
     Ok(f)
+}
+
+#[cfg(test)]
+mod layer_notice_tests {
+    use super::layer_notice;
+
+    #[test]
+    fn only_a_switch_by_hand_shows_a_notice() {
+        assert!(layer_notice(true, true, true));
+        // Following the focus (another desktop, another window) is silent.
+        assert!(!layer_notice(true, true, false));
+        assert!(!layer_notice(false, true, true));
+        assert!(!layer_notice(true, false, true));
+    }
 }

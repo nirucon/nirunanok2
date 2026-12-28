@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 (2026-12-28)
+
+- The layer follows the focus silently: switching desktops or windows no
+  longer shows a notice each time (the box's lights and the bar show the
+  layer). A layer changed by hand (CYCLE + MARKER SET, a LAYER button,
+  `nirunanok2 layer`, the app) and the box coming or going still show one.
+
 ## 0.2.0 (2026-12-21)
 
 - NIRUDAW focus mode: while NIRUDAW has the focus the box is in the REAPER
